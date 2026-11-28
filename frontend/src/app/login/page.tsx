@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   Pill,
   Mail,
@@ -13,6 +14,7 @@ import {
   Boxes,
   TrendingUp,
   ArrowRight,
+  ArrowLeft,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useToast } from "@/lib/toast";
@@ -77,7 +79,7 @@ export default function LoginPage() {
           }}
         />
         <div className="relative">
-          <div className="flex items-center gap-3 text-white">
+          <Link href="/" aria-label="Back to home" className="inline-flex items-center gap-3 text-white transition hover:opacity-90">
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 backdrop-blur">
               <Pill className="h-6 w-6" />
             </span>
@@ -85,7 +87,7 @@ export default function LoginPage() {
               <p className="text-lg font-bold">MediCare</p>
               <p className="text-xs text-primary-200">Pharmacy Management & POS</p>
             </div>
-          </div>
+          </Link>
         </div>
 
         <div className="relative max-w-md text-white">
@@ -121,6 +123,13 @@ export default function LoginPage() {
       {/* Right — form */}
       <div className="flex items-center justify-center bg-white px-5 py-10 sm:px-8">
         <div className="w-full max-w-sm">
+          <Link
+            href="/"
+            className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-navy-500 transition hover:text-navy-800"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back to home
+          </Link>
+
           {/* Mobile brand */}
           <div className="mb-8 flex items-center gap-2.5 lg:hidden">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-600 text-white">
