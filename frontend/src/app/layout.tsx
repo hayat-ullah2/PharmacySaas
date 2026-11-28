@@ -17,9 +17,11 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "MediCare — Pharmacy Management & POS",
+  metadataBase: new URL("https://www.medicarepos.shop"),
+  title: "MediCare — Pharmacy POS & Management Software in Pakistan",
   description:
-    "MediCare is a modern pharmacy management, ERP, and point-of-sale platform.",
+    "MediCare is pharmacy POS, inventory, billing and management software for Pakistan — multi-branch, batch & expiry tracking, prescriptions and real-time reports.",
+  robots: { index: true, follow: true },
 };
 
 export default function RootLayout({

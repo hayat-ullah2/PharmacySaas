@@ -23,6 +23,9 @@ export const siteConfig = {
 
   // Where every "Sign in" / "Get started → sign in" routes to. Leave as /login.
   loginPath: "/login",
+
+  // Canonical site URL — www is the primary domain on Vercel (apex redirects to it).
+  siteUrl: "https://www.medicarepos.shop",
 } as const;
 
 /** Full https://wa.me/<number> link, built from whatsappNumber. */
