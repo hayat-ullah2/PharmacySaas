@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +20,7 @@ export function StatCard({
   tone = "primary",
   delta,
   hint,
+  href,
 }: {
   label: string;
   value: string;
@@ -26,10 +28,15 @@ export function StatCard({
   tone?: Tone;
   delta?: { value: string; up: boolean };
   hint?: string;
+  /** When set, the whole card becomes a link to this detail/report page. */
+  href?: string;
 }) {
   const s = toneStyles[tone];
-  return (
-    <div className="rounded-[var(--radius-card)] border border-navy-200/70 bg-white p-4 shadow-card transition-shadow hover:shadow-card-hover">
+  const base =
+    "block rounded-[var(--radius-card)] border border-navy-200/70 bg-white p-4 shadow-card transition-shadow hover:shadow-card-hover";
+
+  const inner = (
+    <>
       <div className="flex items-start justify-between">
         <div className="min-w-0">
           <p className="truncate text-xs font-medium uppercase tracking-wide text-navy-500">
@@ -71,6 +78,15 @@ export function StatCard({
           {hint && <span className="text-xs text-navy-400">{hint}</span>}
         </div>
       )}
-    </div>
+    </>
   );
+
+  if (href) {
+    return (
+      <Link href={href} className={cn(base, "cursor-pointer hover:border-primary-300")}>
+        {inner}
+      </Link>
+    );
+  }
+  return <div className={base}>{inner}</div>;
 }

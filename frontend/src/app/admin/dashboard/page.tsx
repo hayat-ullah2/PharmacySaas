@@ -183,6 +183,7 @@ export default function AdminDashboard() {
           tone="primary"
           delta={trend(KPI.todaySales, salesYesterday)}
           hint={trend(KPI.todaySales, salesYesterday) ? undefined : "vs. yesterday"}
+          href="/admin/reports/sales"
         />
         <StatCard
           label="Today's Margin"
@@ -190,6 +191,7 @@ export default function AdminDashboard() {
           icon={<Percent className="h-5 w-5" />}
           tone="success"
           hint={revenueToday > 0 ? `${marginPct.toFixed(1)}% margin` : "No sales yet"}
+          href="/admin/reports/profit"
         />
         <StatCard
           label="Purchases"
@@ -198,6 +200,7 @@ export default function AdminDashboard() {
           tone="info"
           delta={trend(purchasesToday, purchasesYesterday)}
           hint={trend(purchasesToday, purchasesYesterday) ? undefined : "vs. yesterday"}
+          href="/admin/reports/purchases"
         />
         <StatCard
           label="Inventory Value"
@@ -205,10 +208,11 @@ export default function AdminDashboard() {
           icon={<Boxes className="h-5 w-5" />}
           tone="success"
           hint={`${formatNumber(KPI.totalUnits)} units`}
+          href="/admin/reports/inventory"
         />
-        <StatCard label="Low Stock" value={String(KPI.lowStock)} icon={<TrendingDown className="h-5 w-5" />} tone="warning" hint="Needs reorder" />
-        <StatCard label="Expiring Soon" value={String(KPI.expiringSoon)} icon={<CalendarClock className="h-5 w-5" />} tone="warning" hint="Within 90 days" />
-        <StatCard label="Pending Rx" value={String(KPI.pendingPrescriptions)} icon={<FileText className="h-5 w-5" />} tone="danger" hint="Awaiting review" />
+        <StatCard label="Low Stock" value={String(KPI.lowStock)} icon={<TrendingDown className="h-5 w-5" />} tone="warning" hint="Needs reorder" href="/admin/inventory/low-stock" />
+        <StatCard label="Expiring Soon" value={String(KPI.expiringSoon)} icon={<CalendarClock className="h-5 w-5" />} tone="warning" hint="Within 90 days" href="/admin/inventory/expiring" />
+        <StatCard label="Pending Rx" value={String(KPI.pendingPrescriptions)} icon={<FileText className="h-5 w-5" />} tone="danger" hint="Awaiting review" href="/admin/prescriptions" />
       </div>
 
       {/* Charts row */}

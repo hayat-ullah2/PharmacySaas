@@ -39,13 +39,14 @@ export default function SalesReportPage() {
 
   const resetPage = () => setPage(1);
 
-  // Quick date-range presets (daily / weekly / monthly / all).
-  const setPreset = (kind: "today" | "week" | "month" | "all") => {
+  // Quick date-range presets (daily / weekly / monthly / yearly / all).
+  const setPreset = (kind: "today" | "week" | "month" | "year" | "all") => {
     const now = new Date();
     if (kind === "all") { setFrom(""); setTo(""); }
     else if (kind === "today") { const t = ymd(now); setFrom(t); setTo(t); }
     else if (kind === "week") { const start = new Date(now); start.setDate(now.getDate() - 6); setFrom(ymd(start)); setTo(ymd(now)); }
-    else { setFrom(ymd(new Date(now.getFullYear(), now.getMonth(), 1))); setTo(ymd(now)); }
+    else if (kind === "month") { setFrom(ymd(new Date(now.getFullYear(), now.getMonth(), 1))); setTo(ymd(now)); }
+    else { setFrom(ymd(new Date(now.getFullYear(), 0, 1))); setTo(ymd(now)); }
     resetPage();
   };
 
@@ -153,7 +154,7 @@ export default function SalesReportPage() {
       <Card>
         <CardBody>
           <div className="mb-3 flex flex-wrap gap-2">
-            {([["today", "Today"], ["week", "Last 7 days"], ["month", "This month"], ["all", "All time"]] as const).map(([k, label]) => (
+            {([["today", "Today"], ["week", "Last 7 days"], ["month", "This month"], ["year", "This year"], ["all", "All time"]] as const).map(([k, label]) => (
               <Button key={k} variant="outline" size="sm" onClick={() => setPreset(k)}>{label}</Button>
             ))}
           </div>
