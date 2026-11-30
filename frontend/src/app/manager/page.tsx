@@ -52,8 +52,8 @@ export default function ManagerHome() {
 
       {/* Sales-focused stats only — no business-wide revenue or inventory analytics */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <StatCard label="Today's Sales" value={formatRs(todaysTotal)} icon={<Wallet className="h-5 w-5" />} tone="primary" hint="Completed today" />
-        <StatCard label="Today's Orders" value={String(todaysCount)} icon={<ShoppingBag className="h-5 w-5" />} tone="info" hint="Transactions today" />
+        <StatCard label="Today's Sales" value={formatRs(todaysTotal)} icon={<Wallet className="h-5 w-5" />} tone="primary" hint="Completed today" href="/manager/sales" />
+        <StatCard label="Today's Orders" value={String(todaysCount)} icon={<ShoppingBag className="h-5 w-5" />} tone="info" hint="Transactions today" href="/manager/sales" />
       </div>
 
       {/* Big New Sale CTA + quick actions */}
