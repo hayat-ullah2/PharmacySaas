@@ -1,9 +1,11 @@
 import type {
+  Appointment,
   AuditLog,
   Batch,
   Brand,
   CashLedgerEntry,
   Category,
+  Doctor,
   Customer,
   Expense,
   Manufacturer,
@@ -336,6 +338,8 @@ export const ADJUSTMENTS = liveArray<StockAdjustment>("adjustments", []);
 export const SALES_RETURNS = liveArray<SalesReturn>("sales_returns", []);
 export const PURCHASE_RETURNS = liveArray<PurchaseReturn>("purchase_returns", []);
 export const CASH_LEDGER = liveArray<CashLedgerEntry>("cash_ledger", []);
+export const DOCTORS = liveArray<Doctor>("doctors", []);
+export const APPOINTMENTS = liveArray<Appointment>("appointments", []);
 export const NOTIFICATIONS = liveArray("notifications", SAMPLE_NOTIFICATIONS);
 export const SETTINGS = liveArray<PharmacySettings>("settings", []);
 

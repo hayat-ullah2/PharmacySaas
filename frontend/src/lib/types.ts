@@ -202,6 +202,40 @@ export interface Sale {
 
 export type SaleType = "retail" | "wholesale";
 
+/** A doctor who consults in the pharmacy (managed by the Owner). */
+export interface Doctor {
+  id: string;
+  name: string;
+  specialty: string;
+  /** Short day codes the doctor is available, e.g. ["Mon","Tue","Wed"]. */
+  availableDays: string[];
+  /** Clinic hours as 24h "HH:MM" strings, e.g. 17:00–21:00. */
+  availableFrom: string;
+  availableTo: string;
+  fee?: number;
+  phone?: string;
+  active: boolean;
+}
+
+export type AppointmentStatus = "booked" | "done" | "cancelled" | "no-show";
+
+/** A walk-in patient booked with a doctor by counter staff. */
+export interface Appointment {
+  id: string;
+  doctorId: string;
+  doctorName: string;
+  patientName: string;
+  patientPhone: string;
+  /** Appointment date, "YYYY-MM-DD". */
+  date: string;
+  /** Appointment time, 24h "HH:MM". */
+  timeSlot: string;
+  status: AppointmentStatus;
+  note?: string;
+  createdBy: string;
+  createdAt: string;
+}
+
 /** A cash hand-over / deposit recorded by a cashier (Ledger / Khata). */
 export interface CashLedgerEntry {
   id: string;

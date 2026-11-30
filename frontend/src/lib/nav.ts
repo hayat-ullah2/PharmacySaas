@@ -25,6 +25,8 @@ import {
   Store,
   RotateCcw,
   UserCircle,
+  Stethoscope,
+  CalendarClock,
 } from "lucide-react";
 
 export interface NavLink {
@@ -69,6 +71,13 @@ export const ADMIN_NAV: NavSection[] = [
     ],
   },
   {
+    title: "Clinic",
+    links: [
+      { label: "Doctors", href: "/admin/doctors", icon: Stethoscope },
+      { label: "Appointments", href: "/admin/appointments", icon: CalendarClock },
+    ],
+  },
+  {
     title: "Finance",
     links: [
       { label: "Payments", href: "/admin/finance/payments", icon: Wallet },
@@ -110,6 +119,7 @@ export const MANAGER_NAV: NavSection[] = [
     links: [
       { label: "Sales", href: "/manager/sales", icon: ShoppingCart },
       { label: "Returns", href: "/manager/returns", icon: RotateCcw },
+      { label: "Appointments", href: "/manager/appointments", icon: CalendarClock },
       { label: "Cash Ledger", href: "/manager/ledger", icon: Wallet },
       { label: "Prescriptions", href: "/manager/prescriptions", icon: FileText },
     ],
