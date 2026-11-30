@@ -186,3 +186,116 @@ export function printThermalReceipt(d: ThermalReceipt, widthMm: ReceiptWidth = 8
   w.document.close();
   return true;
 }
+
+// ─── Appointments: patient slip + doctor's day patient list ─────────
+
+/** Extra thermal styles for appointment slips / patient lists. */
+const APPT_CSS = `
+  .lbl { display: flex; justify-content: space-between; gap: 8px; margin: 1px 0; }
+  .lbl span:first-child { color: #333; }
+  .lbl .v { text-align: right; font-weight: 600; }
+  .big { text-align: center; font-size: 20px; font-weight: 800; margin: 4px 0; }
+  .lrow { display: flex; justify-content: space-between; gap: 6px; font-size: 12px; margin: 2px 0; align-items: baseline; }
+  .lrow .t { flex: 0 0 auto; font-weight: 700; white-space: nowrap; }
+  .lrow .p { flex: 1 1 auto; min-width: 0; }
+  .lrow .s { flex: 0 0 auto; text-transform: capitalize; white-space: nowrap; }
+  .narrow .big { font-size: 16px; }
+  .narrow .lrow { font-size: 10px; gap: 4px; }
+`;
+
+function thermalDoc(innerHtml: string, title: string, widthMm?: ReceiptWidth): string {
+  const pageCss = widthMm
+    ? `@page { size: ${widthMm}mm auto; margin: 0; } body { width: ${widthMm}mm; }`
+    : `@page { margin: 0; }`;
+  const bodyClass = widthMm && widthMm <= 60 ? ' class="narrow"' : "";
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title>
+<style>${pageCss}${RECEIPT_CSS}${APPT_CSS}</style></head><body${bodyClass}>${innerHtml}
+<script>window.onload=function(){window.print();setTimeout(function(){window.close();},500);};</script>
+</body></html>`;
+}
+
+function openThermalWindow(innerHtml: string, title: string, widthMm: ReceiptWidth): boolean {
+  const w = window.open("", "_blank", "width=380,height=640");
+  if (!w) return false; // popup blocked
+  w.document.open();
+  w.document.write(thermalDoc(innerHtml, title, widthMm));
+  w.document.close();
+  return true;
+}
+
+export interface AppointmentSlip {
+  pharmacyName: string;
+  pharmacyLogo?: string;
+  pharmacyAddress?: string;
+  pharmacyPhone?: string;
+  token?: string;
+  date: string;
+  time: string;
+  patientName: string;
+  patientPhone: string;
+  doctorName: string;
+  specialty?: string;
+  fee?: number;
+  note?: string;
+}
+
+function appointmentSlipHtml(d: AppointmentSlip): string {
+  const header = [
+    d.pharmacyLogo ? `<img class="logo" src="${esc(d.pharmacyLogo)}" alt="">` : "",
+    `<div class="c name">${esc(d.pharmacyName || "Pharmacy")}</div>`,
+    d.pharmacyAddress ? `<div class="c sub">${esc(d.pharmacyAddress)}</div>` : "",
+    `<div class="c sub">Tel: ${esc(d.pharmacyPhone || "—")}</div>`,
+    `<div class="c sub">Appointment Slip</div>`,
+  ].join("");
+  const pairs: [string, string][] = [
+    ["Date", d.date],
+    ["Time", d.time],
+    ["Patient", d.patientName],
+    ["Phone", d.patientPhone],
+    ["Doctor", d.specialty ? `${d.doctorName} (${d.specialty})` : d.doctorName],
+  ];
+  if (d.fee != null) pairs.push(["Fee", `Rs ${d.fee.toLocaleString("en-PK")}`]);
+  if (d.note) pairs.push(["Note", d.note]);
+  const rows = pairs.map(([k, v]) => `<div class="lbl"><span>${esc(k)}</span><span class="v">${esc(v)}</span></div>`).join("");
+  const token = d.token ? `<div class="big">Token ${esc(d.token)}</div>` : "";
+  return `${header}<div class="hr"></div>${token}${rows}<div class="hr"></div><div class="c foot">Please arrive 10 minutes early.</div><div class="c foot dim">Powered by MediCare</div>`;
+}
+
+/** Print a single patient's appointment slip (given to the patient at booking). */
+export function printAppointmentSlip(d: AppointmentSlip, widthMm: ReceiptWidth = 80): boolean {
+  return openThermalWindow(appointmentSlipHtml(d), `Appointment · ${d.patientName}`, widthMm);
+}
+
+export interface AppointmentListDoc {
+  pharmacyName: string;
+  pharmacyLogo?: string;
+  pharmacyAddress?: string;
+  pharmacyPhone?: string;
+  dateLabel: string;
+  doctorName?: string;
+  specialty?: string;
+  rows: { time: string; patient: string; phone?: string; doctor?: string; status: string }[];
+}
+
+function appointmentListHtml(d: AppointmentListDoc): string {
+  const header = [
+    d.pharmacyLogo ? `<img class="logo" src="${esc(d.pharmacyLogo)}" alt="">` : "",
+    `<div class="c name">${esc(d.pharmacyName || "Pharmacy")}</div>`,
+    `<div class="c sub">Patient List</div>`,
+    d.doctorName ? `<div class="c sub b">${esc(d.specialty ? `${d.doctorName} · ${d.specialty}` : d.doctorName)}</div>` : "",
+    `<div class="c sub">${esc(d.dateLabel)}</div>`,
+  ].join("");
+  const rows = d.rows
+    .map((r) => {
+      const who = `${esc(r.patient)}${r.phone ? ` · ${esc(r.phone)}` : ""}${!d.doctorName && r.doctor ? ` — ${esc(r.doctor)}` : ""}`;
+      return `<div class="lrow"><span class="t">${esc(r.time)}</span><span class="p">${who}</span><span class="s">${esc(r.status)}</span></div>`;
+    })
+    .join("");
+  const total = `<div class="row tot"><span>Total patients</span><span class="r">${d.rows.length}</span></div>`;
+  return `${header}<div class="hr"></div>${rows || '<div class="c sub">No patients.</div>'}<div class="hr"></div>${total}<div class="hr"></div><div class="c foot dim">Powered by MediCare</div>`;
+}
+
+/** Print the day's patient list (hand to the doctor at the end of the day). */
+export function printAppointmentList(d: AppointmentListDoc, widthMm: ReceiptWidth = 80): boolean {
+  return openThermalWindow(appointmentListHtml(d), "Patient List", widthMm);
+}
