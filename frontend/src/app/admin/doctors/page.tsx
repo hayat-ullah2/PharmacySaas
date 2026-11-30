@@ -78,10 +78,6 @@ export default function DoctorsPage() {
       toast({ type: "warning", title: "Name required", description: "Enter the doctor's name (at least 2 characters)." });
       return;
     }
-    if (form.availableFrom && form.availableTo && form.availableTo <= form.availableFrom) {
-      toast({ type: "warning", title: "Check the time", description: "The 'to' time must be after the 'from' time." });
-      return;
-    }
     const feeNum = form.fee.trim() ? Number(form.fee) : undefined;
     if (feeNum != null && (!Number.isFinite(feeNum) || feeNum < 0)) {
       toast({ type: "warning", title: "Invalid fee", description: "Consultation fee must be a non-negative number." });
