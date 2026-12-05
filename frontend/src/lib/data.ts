@@ -440,7 +440,20 @@ export const STORE_CATEGORIES = new Proxy(SAMPLE_STORE_CATEGORIES, {
       const value = Reflect.get(target, property, target);
       return typeof value === "function" ? value.bind(target) : value;
     }
-    const values = ["All", ...getLiveRecords<Category>("categories", []).map((category) => category.name)];
+    // Chips reflect the categories actually present on sellable (non-archived)
+    // medicines — so every medicine (incl. imported ones) is filterable, without
+    // depending on a matching Category record existing.
+    const seen = new Set<string>();
+    const cats: string[] = [];
+    for (const medicine of getLiveRecords<Medicine>("medicines", [])) {
+      if (medicine.archived) continue;
+      const name = (medicine.category ?? "").trim();
+      if (!name || seen.has(name)) continue;
+      seen.add(name);
+      cats.push(name);
+    }
+    cats.sort((a, b) => a.localeCompare(b));
+    const values = ["All", ...cats];
     const value = Reflect.get(values, property, values);
     return typeof value === "function" ? value.bind(values) : value;
   },

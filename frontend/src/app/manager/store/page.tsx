@@ -40,7 +40,7 @@ export default function ManagerStorePage() {
       if (saleType === "wholesale" && m.allowWholesale === false) return false;
       const q = search.toLowerCase();
       const matchSearch = !q || m.name.toLowerCase().includes(q) || m.genericName.toLowerCase().includes(q);
-      const matchCat = category === "All" || m.category === category;
+      const matchCat = category === "All" || (m.category ?? "").trim() === category;
       const matchRx = !rxOnly || m.prescriptionRequired;
       return matchSearch && matchCat && matchRx;
     });
