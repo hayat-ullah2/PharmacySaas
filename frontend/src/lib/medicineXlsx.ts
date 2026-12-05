@@ -1,8 +1,62 @@
 "use client";
 
+import type { Workbook } from "exceljs";
 import type { Medicine, MedicineUnit } from "./types";
 import { combineStrength, splitStrength } from "./medicineOptions";
 import { resolvePackUnits, validatePackUnits } from "./units";
+
+const OOXML_MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+
+/**
+ * Strip a namespace PREFIX bound to the OOXML main namespace (e.g. turn
+ * `<x:workbook>…<x:sheets>` into `<workbook>…<sheets>`), making it the default
+ * namespace. Some generators (Apache POI, certain Java/online exporters) prefix
+ * the whole workbook, which ExcelJS cannot parse.
+ */
+function normalizeOoxml(xml: string): string {
+  const esc = OOXML_MAIN_NS.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const decl = xml.match(new RegExp(`xmlns:([A-Za-z0-9_]+)\\s*=\\s*"${esc}"`));
+  if (!decl) return xml; // already the default namespace
+  const prefix = decl[1];
+  return xml
+    .replace(new RegExp(`<(/?)${prefix}:`, "g"), "<$1")
+    .replace(new RegExp(`xmlns:${prefix}\\s*=\\s*"${esc}"`), `xmlns="${OOXML_MAIN_NS}"`);
+}
+
+/**
+ * Load an .xlsx workbook. Fast path uses ExcelJS directly; if that fails because
+ * the file uses namespace-prefixed OOXML (ExcelJS throws "Cannot read properties
+ * of undefined (reading 'sheets')"), unzip it, normalize the XML parts, and retry.
+ */
+async function loadWorkbook(buffer: ArrayBuffer): Promise<Workbook> {
+  const ExcelJS = (await import("exceljs")).default;
+  const wb = new ExcelJS.Workbook();
+  try {
+    await wb.xlsx.load(buffer);
+    return wb;
+  } catch (loadError) {
+    const message = loadError instanceof Error ? loadError.message : String(loadError);
+    if (/central directory|zip file/i.test(message)) {
+      throw new Error("This file isn't a valid .xlsx workbook. Open it in Excel or Google Sheets and save as Excel Workbook (.xlsx), then try again.");
+    }
+    // Namespace-prefixed OOXML — normalize every XML part and reload.
+    const JSZip = (await import("jszip")).default;
+    const zip = await JSZip.loadAsync(buffer);
+    const out = new JSZip();
+    await Promise.all(
+      Object.keys(zip.files).map(async (name) => {
+        const entry = zip.files[name];
+        if (entry.dir) return;
+        if (/\.(xml|rels)$/i.test(name)) out.file(name, normalizeOoxml(await entry.async("string")));
+        else out.file(name, await entry.async("uint8array"));
+      }),
+    );
+    const normalized = await out.generateAsync({ type: "arraybuffer" });
+    const retried = new ExcelJS.Workbook();
+    await retried.xlsx.load(normalized);
+    return retried;
+  }
+}
 
 // The import/export template columns, in order. `key` maps to a Medicine field.
 export const MEDICINE_COLUMNS: { header: string; key: string; required?: boolean; width?: number }[] = [
@@ -166,9 +220,7 @@ export async function downloadMedicineTemplate(): Promise<void> {
 
 /** Read an uploaded .xlsx into raw keyed rows (by column key). */
 export async function parseMedicinesXlsx(file: File): Promise<ParsedRow[]> {
-  const ExcelJS = (await import("exceljs")).default;
-  const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(await file.arrayBuffer());
+  const wb = await loadWorkbook(await file.arrayBuffer());
   const ws = wb.worksheets[0];
   if (!ws) return [];
 
