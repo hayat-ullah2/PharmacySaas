@@ -15,7 +15,7 @@ import { formatRs, pluralize } from "@/lib/utils";
 import { useToast } from "@/lib/toast";
 
 export default function CartPage() {
-  const { items, totals, updateQty, removeItem, changeUnit, saleType, clear } = useCart();
+  const { items, totals, updateQty, removeItem, addItem, saleType, clear } = useCart();
   const { toast } = useToast();
 
   if (items.length === 0) {
@@ -72,10 +72,10 @@ export default function CartPage() {
                 0,
               );
               const available = Math.max(0, Math.floor((item.stock - usedByOthers) / Math.max(1, item.factor)));
-              // Only offer units we can make at least 1 of from the remaining stock
-              // (a Carton needs 1000 base units). Always keep the current unit listed.
-              const baseAvail = Math.max(0, item.stock - usedByOthers);
-              const unitOptions = units.filter((u) => u.name === item.unit || Math.floor(baseAvail / Math.max(1, u.factor)) >= 1);
+              // Stock left for THIS medicine after counting ALL its cart lines (incl. this one).
+              // That's what's free to add a *different* size (e.g. Pieces alongside a Box).
+              const baseAvailForAdd = Math.max(0, item.stock - usedByOthers - item.quantity * item.factor);
+              const addableUnits = units.filter((u) => u.name !== item.unit && Math.floor(baseAvailForAdd / Math.max(1, u.factor)) >= 1);
               return (
               <div key={item.key} className="flex items-center gap-3 rounded-xl border border-navy-100 p-3">
                 <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-300">
@@ -87,24 +87,26 @@ export default function CartPage() {
                     {item.prescriptionRequired && <Badge tone="danger"><ShieldAlert className="h-3 w-3" /> Rx</Badge>}
                   </div>
                   <p className="text-xs text-navy-400">{item.genericName} · {item.strength}</p>
-                  {units.length > 1 ? (
-                    <div className="mt-1 w-44">
+                  <p className="mt-0.5 text-xs font-medium text-primary-600">Per {item.unit}</p>
+                  {addableUnits.length > 0 && (
+                    <div className="mt-1 w-48">
                       <Select
-                        aria-label="Sell by unit"
+                        aria-label="Add another size of this medicine"
                         className="h-8 text-xs"
-                        value={item.unit}
+                        value=""
+                        placeholder="＋ Add another size"
                         onChange={(e) => {
                           const u = units.find((x) => x.name === e.target.value);
-                          if (u) changeUnit(item.key, u);
+                          if (!u || !med) return;
+                          addItem(med, u, 1);
+                          toast({ type: "success", title: "Added to cart", description: `1 ${u.name} · ${med.name}` });
                         }}
-                        options={unitOptions.map((u) => ({
+                        options={addableUnits.map((u) => ({
                           value: u.name,
                           label: unitPriceLabel(u, baseName),
                         }))}
                       />
                     </div>
-                  ) : (
-                    <p className="mt-0.5 text-xs font-medium text-primary-600">Per {item.unit}</p>
                   )}
                   <p className="mt-0.5 text-[11px] font-medium text-navy-400">
                     {available} {item.unit}{available === 1 ? "" : "s"} available
