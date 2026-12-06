@@ -7,7 +7,6 @@ import { Pill, Minus, Plus, ShoppingCart, ArrowLeft, ShieldAlert, Check, Truck, 
 import { Card, CardHeader, CardBody } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
-import { Select } from "@/components/ui/Select";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { DataTable, type Column } from "@/components/tables/DataTable";
 import { EmptyState } from "@/components/ui/States";
@@ -18,15 +17,14 @@ import { cldThumb } from "@/lib/img";
 import { useCart } from "@/lib/cart";
 import { posUnits, baseUnit, unitPriceLabel } from "@/lib/units";
 import { useToast } from "@/lib/toast";
-import type { Batch } from "@/lib/types";
+import type { Batch, MedicineUnit } from "@/lib/types";
 
 export default function ProductDetailPage() {
   const params = useParams<{ id: string }>();
-  const { addItem, saleType } = useCart();
+  const { addItem, saleType, items } = useCart();
   const { toast } = useToast();
-  const [qty, setQty] = useState(1);
+  const [qtys, setQtys] = useState<Record<string, number>>({});
   const [added, setAdded] = useState(false);
-  const [unitName, setUnitName] = useState("");
 
   const medicine = MEDICINES.find((m) => m.id === params.id);
 
@@ -48,14 +46,32 @@ export default function ProductDetailPage() {
   const batches = BATCHES.filter((b) => b.medicineId === medicine.id);
   const outOfStock = medicine.stock <= 0;
   const units = posUnits(medicine, saleType);
-  const selectedUnit = units.find((u) => u.name === unitName) ?? units[units.length - 1] ?? baseUnit(medicine);
-  const maxQty = Math.max(1, Math.floor(medicine.stock / selectedUnit.factor));
+  const refUnit = units[units.length - 1] ?? baseUnit(medicine); // smallest sellable unit — headline price
 
+  // Base units of THIS medicine already in the cart, so the steppers respect real remaining stock
+  // across every size a customer picks (1 Box + 3 Piece can't exceed what's on hand).
+  const baseInCart = items.filter((i) => i.medicineId === medicine.id).reduce((s, i) => s + i.quantity * i.factor, 0);
+  const availableBase = Math.max(0, medicine.stock - baseInCart);
+  const selectedBase = units.reduce((s, u) => s + (qtys[u.name] ?? 0) * u.factor, 0);
+  const remainingBase = availableBase - selectedBase;
+  const totalPrice = units.reduce((s, u) => s + (qtys[u.name] ?? 0) * u.price, 0);
+  const totalSelectedCount = units.reduce((s, u) => s + (qtys[u.name] ?? 0), 0);
+
+  const setUnitQty = (name: string, next: number) => setQtys((q) => ({ ...q, [name]: Math.max(0, next) }));
+  const incUnit = (u: MedicineUnit) => { if (remainingBase - u.factor >= 0) setUnitQty(u.name, (qtys[u.name] ?? 0) + 1); };
+  const decUnit = (u: MedicineUnit) => setUnitQty(u.name, (qtys[u.name] ?? 0) - 1);
+
+  // Add every chosen size as its own cart line — e.g. 1 Box + 3 Piece together.
   const add = () => {
-    if (outOfStock) return;
-    addItem(medicine, selectedUnit, qty);
+    if (outOfStock || totalSelectedCount === 0) return;
+    const parts: string[] = [];
+    for (const u of units) {
+      const n = qtys[u.name] ?? 0;
+      if (n > 0) { addItem(medicine, u, n); parts.push(`${n} ${u.name}`); }
+    }
+    setQtys({});
     setAdded(true);
-    toast({ type: "success", title: "Added to cart", description: `${qty} ${selectedUnit.name} · ${medicine.name}` });
+    toast({ type: "success", title: "Added to cart", description: `${parts.join(" + ")} · ${medicine.name}` });
     setTimeout(() => setAdded(false), 1500);
   };
 
@@ -128,53 +144,55 @@ export default function ProductDetailPage() {
               <p className="text-navy-500">{medicine.genericName} · {medicine.strength} · {medicine.dosageForm}</p>
 
               <div className="mt-4 flex items-end gap-3">
-                <span className="text-3xl font-bold text-navy-900">{formatRs(selectedUnit.price)}</span>
-                <span className="mb-1 text-sm text-navy-400">per {selectedUnit.name.toLowerCase()}</span>
+                <span className="text-3xl font-bold text-navy-900">{formatRs(refUnit.price)}</span>
+                <span className="mb-1 text-sm text-navy-400">per {refUnit.name.toLowerCase()}</span>
               </div>
 
               <div className="mt-3 flex items-center gap-2">
                 <StatusBadge status={medicine.status} />
                 <span className="text-sm text-navy-500">
-                  {outOfStock ? "Currently unavailable" : `${maxQty} ${selectedUnit.name} available`}
+                  {outOfStock ? "Currently unavailable" : `${availableBase} ${medicine.unit} available`}
                 </span>
               </div>
 
-              {units.length > 1 && (
-                <div className="mt-4 max-w-[15rem]">
-                  <Select
-                    label="Sell by unit"
-                    value={selectedUnit.name}
-                    onChange={(e) => { setUnitName(e.target.value); setQty(1); }}
-                    options={units.map((u) => ({ value: u.name, label: unitPriceLabel(u, medicine.unit) }))}
-                  />
+              {/* Multi-unit add: choose a quantity for ANY size(s) — each becomes its own cart line,
+                  so a customer can buy e.g. 1 Box + 3 Piece of the same medicine together. */}
+              {!outOfStock && units.length > 0 && (
+                <div className="mt-5 space-y-2">
+                  <p className="text-sm font-medium text-navy-700">Choose quantities</p>
+                  {units.map((u) => {
+                    const n = qtys[u.name] ?? 0;
+                    const canAddMore = remainingBase - u.factor >= 0;
+                    return (
+                      <div key={u.name} className="flex items-center justify-between gap-3 rounded-lg border border-navy-100 p-3">
+                        <p className="min-w-0 text-sm text-navy-700">{unitPriceLabel(u, medicine.unit)}</p>
+                        <div className="flex shrink-0 items-center rounded-lg border border-navy-200">
+                          <button onClick={() => decUnit(u)} disabled={n === 0} aria-label={`Decrease ${u.name}`} className="flex h-9 w-9 items-center justify-center text-navy-600 transition hover:bg-navy-50 disabled:opacity-40">
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                          <span className="w-9 text-center text-sm font-semibold text-navy-900">{n}</span>
+                          <button onClick={() => incUnit(u)} disabled={!canAddMore} aria-label={`Increase ${u.name}`} className="flex h-9 w-9 items-center justify-center text-navy-600 transition hover:bg-navy-50 disabled:opacity-40">
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 
-              {/* Quantity */}
-              <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <div className="flex items-center rounded-lg border border-navy-200">
-                  <button
-                    onClick={() => setQty((q) => Math.max(1, q - 1))}
-                    disabled={outOfStock}
-                    aria-label="Decrease quantity"
-                    className="flex h-11 w-11 items-center justify-center text-navy-600 transition hover:bg-navy-50 disabled:opacity-40"
-                  >
-                    <Minus className="h-4 w-4" />
-                  </button>
-                  <span className="w-12 text-center text-sm font-semibold text-navy-900">{qty}</span>
-                  <button
-                    onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
-                    disabled={outOfStock}
-                    aria-label="Increase quantity"
-                    className="flex h-11 w-11 items-center justify-center text-navy-600 transition hover:bg-navy-50 disabled:opacity-40"
-                  >
-                    <Plus className="h-4 w-4" />
-                  </button>
-                </div>
-                <Button size="lg" className="flex-1" onClick={add} disabled={outOfStock}>
+              {!outOfStock && units.length === 0 && (
+                <p className="mt-4 rounded-lg bg-warning-50 p-3 text-sm text-warning-700">No wholesale price is set for this item.</p>
+              )}
+
+              <div className="mt-4">
+                <Button size="lg" className="w-full" onClick={add} disabled={outOfStock || totalSelectedCount === 0}>
                   {added ? <Check className="h-4 w-4" /> : <ShoppingCart className="h-4 w-4" />}
-                  {added ? "Added to cart" : outOfStock ? "Out of stock" : `Add to Cart · ${formatRs(selectedUnit.price * qty)}`}
+                  {added ? "Added to cart" : outOfStock ? "Out of stock" : totalSelectedCount === 0 ? "Choose a quantity" : `Add to Cart · ${formatRs(totalPrice)}`}
                 </Button>
+                {!outOfStock && remainingBase <= 0 && availableBase > 0 && totalSelectedCount > 0 && (
+                  <p className="mt-1.5 text-xs text-navy-400">That&apos;s all the available stock for this item.</p>
+                )}
               </div>
 
               {medicine.prescriptionRequired && (
