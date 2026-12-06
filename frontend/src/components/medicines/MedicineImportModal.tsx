@@ -5,7 +5,9 @@ import { FileSpreadsheet, Download, Upload, CheckCircle2, AlertTriangle } from "
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { getSupabaseClient } from "@/lib/supabase";
-import { parseMedicinesXlsx, validateImportRows, downloadMedicineTemplate, type ValidatedRow } from "@/lib/medicineXlsx";
+import { parseMedicinesXlsx, validateImportRows, downloadMedicineTemplate, missingCatalogRecords, type ValidatedRow } from "@/lib/medicineXlsx";
+import { useAuth } from "@/lib/auth";
+import { CATEGORIES, BRANDS, MANUFACTURERS, SUPPLIERS } from "@/lib/data";
 import { useToast } from "@/lib/toast";
 import type { Medicine } from "@/lib/types";
 
@@ -27,6 +29,7 @@ export function MedicineImportModal({
   onImported: () => Promise<void> | void;
 }) {
   const { toast } = useToast();
+  const { user } = useAuth();
   const fileRef = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<ValidatedRow[] | null>(null);
@@ -72,6 +75,25 @@ export function MedicineImportModal({
       if (error) failures.push({ row: r.row, msg: error.message });
       else added += 1;
     }
+
+    // Create any Category/Brand/Manufacturer/Supplier referenced by the imported
+    // medicines that doesn't exist yet, so they appear in the admin catalog lists.
+    // Non-fatal: the medicines are already saved regardless.
+    try {
+      const records = missingCatalogRecords(
+        valid.map((r) => r.medicine as Medicine),
+        { categories: [...CATEGORIES], brands: [...BRANDS], manufacturers: [...MANUFACTURERS], suppliers: [...SUPPLIERS] },
+      );
+      if (records.length > 0 && user?.pharmacyId) {
+        await client.from("pharmacy_records").upsert(
+          records.map((rec) => ({ pharmacy_id: user.pharmacyId, entity: rec.entity, record_id: rec.data.id, data: rec.data })),
+          { onConflict: "pharmacy_id,entity,record_id" },
+        );
+      }
+    } catch {
+      // ignore — catalog records are a convenience; medicines already imported
+    }
+
     await onImported();
     setResult({ added, failures });
     setImporting(false);

@@ -375,3 +375,39 @@ export function validateImportRows(rows: ParsedRow[], existing: Medicine[]): Val
     return { row, medicine, errors: [] };
   });
 }
+
+interface NamedRecord { name: string }
+
+/**
+ * Given imported medicines and the pharmacy's existing catalog records, return
+ * the Category / Brand / Manufacturer / Supplier records that need creating —
+ * one per distinct referenced name that has no record yet (case-insensitive).
+ * Pure + deterministic so it can be unit-tested and reused for a backfill.
+ */
+export function missingCatalogRecords(
+  meds: Medicine[],
+  existing: { categories: NamedRecord[]; brands: NamedRecord[]; manufacturers: NamedRecord[]; suppliers: NamedRecord[] },
+): { entity: string; data: { id: string; name: string } & Record<string, unknown> }[] {
+  const out: { entity: string; data: { id: string; name: string } & Record<string, unknown> }[] = [];
+  const build = (
+    entity: string,
+    values: (string | undefined)[],
+    have: NamedRecord[],
+    make: (name: string) => { id: string; name: string } & Record<string, unknown>,
+  ) => {
+    const seen = new Set(have.map((x) => (x.name ?? "").trim().toLowerCase()));
+    for (const raw of values) {
+      const name = (raw ?? "").trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ entity, data: make(name) });
+    }
+  };
+  build("categories", meds.map((m) => m.category), existing.categories, (name) => ({ id: crypto.randomUUID(), name, description: "", medicineCount: 0, color: "#6366f1" }));
+  build("brands", meds.map((m) => m.brand), existing.brands, (name) => ({ id: crypto.randomUUID(), name, manufacturer: "", medicineCount: 0 }));
+  build("manufacturers", meds.map((m) => m.manufacturer), existing.manufacturers, (name) => ({ id: crypto.randomUUID(), name, country: "", contact: "", productCount: 0 }));
+  build("suppliers", meds.map((m) => m.supplier), existing.suppliers, (name) => ({ id: crypto.randomUUID(), name, contactPerson: "", phone: "", email: "", address: "", totalPurchases: 0, paid: 0, outstanding: 0, status: "active" }));
+  return out;
+}
