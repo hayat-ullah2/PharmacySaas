@@ -2,14 +2,19 @@
 import { useLazyEntity } from "@/lib/pharmacyData";
 
 import { useMemo } from "react";
-import { Wallet, ArrowDownToLine, HandCoins, Users, ScrollText } from "lucide-react";
+import { Wallet, ArrowDownToLine, HandCoins, Users, ScrollText, Printer, FileText, Download } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { Card, CardHeader } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
 import { DataTable, type Column } from "@/components/tables/DataTable";
 import { EmptyState } from "@/components/ui/States";
 import { SALES, CASH_LEDGER, USERS } from "@/lib/data";
 import { formatRs, formatDate } from "@/lib/utils";
+import { exportToCsv } from "@/lib/csv";
+import { buildCashLedgerReportHtml, printReportHtml, downloadReportDoc } from "@/lib/printReport";
+import { useAuth } from "@/lib/auth";
+import { useToast } from "@/lib/toast";
 import type { CashLedgerEntry } from "@/lib/types";
 
 interface CashierRow {
@@ -22,6 +27,8 @@ interface CashierRow {
 
 export default function OwnerLedgerPage() {
   useLazyEntity("cash_ledger");
+  const { user } = useAuth();
+  const { toast } = useToast();
   // Per-cashier reconciliation: cash collected (their cash sales) vs deposited.
   const rows = useMemo<CashierRow[]>(() => {
     const names = new Map<string, string>();
@@ -61,6 +68,37 @@ export default function OwnerLedgerPage() {
     [],
   );
 
+  const pharmacyName = user?.pharmacyName ?? "Pharmacy";
+  const reportData = () => ({
+    pharmacyName,
+    totals,
+    cashiers: rows.map((r) => ({ name: r.name, collected: r.collected, deposited: r.deposited, inHand: r.inHand })),
+    deposits: deposits.map((d) => ({ date: d.date, cashierName: d.cashierName, amount: d.amount, note: d.note })),
+  });
+
+  const exportCsv = () => {
+    const n = exportToCsv("cash-ledger.csv", rows, [
+      { header: "Cashier", value: (r) => r.name },
+      { header: "Cash Collected", value: (r) => r.collected },
+      { header: "Deposited", value: (r) => r.deposited },
+      { header: "In Hand", value: (r) => r.inHand },
+    ]);
+    toast(n
+      ? { type: "success", title: "Export ready", description: `${n} cashier(s) downloaded as CSV.` }
+      : { type: "info", title: "Nothing to export", description: "No cashier activity yet." });
+  };
+
+  const printReport = () => {
+    if (!printReportHtml(buildCashLedgerReportHtml(reportData()))) {
+      toast({ type: "warning", title: "Pop-up blocked", description: "Allow pop-ups to print / save as PDF." });
+    }
+  };
+
+  const wordReport = () => {
+    downloadReportDoc("cash-ledger.doc", buildCashLedgerReportHtml(reportData()));
+    toast({ type: "success", title: "Word report downloaded", description: `${rows.length} cashier(s) · ${deposits.length} deposit(s).` });
+  };
+
   const cashierCols: Column<CashierRow>[] = [
     { key: "name", header: "Cashier", render: (r) => <span className="font-medium text-navy-900">{r.name}</span> },
     { key: "collected", header: "Cash Collected", align: "right", render: (r) => <span className="text-navy-700">{formatRs(r.collected)}</span> },
@@ -81,6 +119,13 @@ export default function OwnerLedgerPage() {
         title="Cash Ledger"
         description="Reconcile cash collected vs deposited by each cashier."
         breadcrumbs={[{ label: "Home", href: "/admin/dashboard" }, { label: "Finance" }, { label: "Cash Ledger" }]}
+        actions={
+          <>
+            <Button variant="outline" onClick={printReport}><Printer className="h-4 w-4" /> Print / PDF</Button>
+            <Button variant="outline" onClick={wordReport}><FileText className="h-4 w-4" /> Word</Button>
+            <Button variant="outline" onClick={exportCsv}><Download className="h-4 w-4" /> CSV</Button>
+          </>
+        }
       />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

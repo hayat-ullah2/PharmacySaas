@@ -142,6 +142,44 @@ export function buildSalesReportHtml(sales: Sale[], meta: ReportMeta): string {
 </body></html>`;
 }
 
+export interface LedgerReportData {
+  pharmacyName: string;
+  totals: { collected: number; deposited: number; inHand: number };
+  cashiers: { name: string; collected: number; deposited: number; inHand: number }[];
+  deposits: { date: string; cashierName: string; amount: number; note?: string }[];
+}
+
+/** Print-friendly Cash Ledger report (also used for Word export). */
+export function buildCashLedgerReportHtml(d: LedgerReportData): string {
+  const card = (l: string, v: string) => `<div class="card"><div class="l">${esc(l)}</div><div class="v">${v}</div></div>`;
+  const cashierRows = d.cashiers
+    .map((c) => `<tr><td>${esc(c.name)}</td><td class="r">${money(c.collected)}</td><td class="r">${money(c.deposited)}</td><td class="r">${money(c.inHand)}</td></tr>`)
+    .join("") || `<tr><td colspan="4" style="color:#94a3b8">No cashier activity.</td></tr>`;
+  const depositRows = d.deposits
+    .map((x) => `<tr><td>${esc(formatDate(x.date))}</td><td>${esc(x.cashierName)}</td><td class="r">${money(x.amount)}</td><td>${esc(x.note || "—")}</td></tr>`)
+    .join("") || `<tr><td colspan="4" style="color:#94a3b8">No deposits.</td></tr>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8" />
+<title>Cash Ledger — ${esc(d.pharmacyName)}</title><style>${REPORT_CSS}</style></head>
+<body>
+  <h1>${esc(d.pharmacyName)}</h1>
+  <p class="sub">Cash Ledger — cash collected vs deposited by cashier</p>
+  <p class="meta"><strong>Generated:</strong> ${esc(formatDate(new Date().toISOString().slice(0, 10)))}</p>
+  <div class="cards">
+    ${card("Collected (cash)", money(d.totals.collected))}
+    ${card("Deposited", money(d.totals.deposited))}
+    ${card("Outstanding in drawers", money(d.totals.inHand))}
+  </div>
+  <h2>By cashier (${d.cashiers.length})</h2>
+  <table><thead><tr><th>Cashier</th><th class="r">Cash Collected</th><th class="r">Deposited</th><th class="r">In Hand</th></tr></thead>
+  <tbody>${cashierRows}</tbody>
+  <tfoot><tr><td>Total</td><td class="r">${money(d.totals.collected)}</td><td class="r">${money(d.totals.deposited)}</td><td class="r">${money(d.totals.inHand)}</td></tr></tfoot></table>
+  <h2>All deposits (${d.deposits.length})</h2>
+  <table><thead><tr><th>Date</th><th>Cashier</th><th class="r">Amount</th><th>Note</th></tr></thead>
+  <tbody>${depositRows}</tbody></table>
+  <p class="foot">This report is scoped to ${esc(d.pharmacyName)} only. In Hand = cash collected − deposited.</p>
+</body></html>`;
+}
+
 /** Open the report in a new window and trigger the browser's Print → Save as PDF. */
 export function printReportHtml(html: string): boolean {
   const w = window.open("", "_blank", "noopener,noreferrer,width=900,height=1000");
