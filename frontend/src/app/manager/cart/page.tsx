@@ -118,8 +118,16 @@ export default function CartPage() {
 
                 <div className="flex items-center rounded-lg border border-navy-200">
                   <button
-                    onClick={() => updateQty(item.key, item.quantity - 1)}
-                    aria-label="Decrease"
+                    onClick={() => {
+                      // Minus at 1 clears the line (removes it) — the quantity never goes to 0 or -1.
+                      if (item.quantity <= 1) {
+                        removeItem(item.key);
+                        toast({ type: "info", title: "Removed", description: `${item.name} (${item.unit})` });
+                      } else {
+                        updateQty(item.key, item.quantity - 1);
+                      }
+                    }}
+                    aria-label={item.quantity <= 1 ? "Remove" : "Decrease"}
                     className="flex h-8 w-8 items-center justify-center text-navy-600 hover:bg-navy-50"
                   >
                     <Minus className="h-3.5 w-3.5" />
