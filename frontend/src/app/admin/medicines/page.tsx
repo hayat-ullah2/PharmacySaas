@@ -36,6 +36,7 @@ export default function MedicinesPage() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [brand, setBrand] = useState("");
+  const [supplier, setSupplier] = useState("");
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
   const [deleteTarget, setDeleteTarget] = useState<Medicine | null>(null);
@@ -64,13 +65,19 @@ export default function MedicinesPage() {
         m.sku.toLowerCase().includes(q);
       const matchCat = !category || m.category === category;
       const matchBrand = !brand || m.brand === brand;
+      const matchSupplier = !supplier || (m.supplier ?? "").trim() === supplier;
       // "Archived" filter shows only archived; every other view hides them.
-      if (showingArchived) return matchSearch && matchCat && matchBrand && m.archived === true;
+      if (showingArchived) return matchSearch && matchCat && matchBrand && matchSupplier && m.archived === true;
       if (m.archived) return false;
       const matchStatus = !status || m.status === status;
-      return matchSearch && matchCat && matchBrand && matchStatus;
+      return matchSearch && matchCat && matchBrand && matchSupplier && matchStatus;
     });
-  }, [search, category, brand, status, showingArchived]);
+  }, [search, category, brand, supplier, status, showingArchived]);
+
+  // Supplier filter options — distinct suppliers actually used by medicines.
+  const supplierOptions = Array.from(
+    new Set(MEDICINES.map((m) => (m.supplier ?? "").trim()).filter(Boolean)),
+  ).sort((a, b) => a.localeCompare(b));
 
   const paged = paginate(filtered, page, PER_PAGE);
 
@@ -184,7 +191,7 @@ export default function MedicinesPage() {
             placeholder="Search by name, generic, or SKU…"
             className="lg:max-w-xs lg:flex-1"
           />
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:ml-auto lg:flex">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:ml-auto lg:flex">
             <Select
               value={category}
               onChange={(e) => { setCategory(e.target.value); resetPage(); }}
@@ -196,6 +203,12 @@ export default function MedicinesPage() {
               onChange={(e) => { setBrand(e.target.value); resetPage(); }}
               placeholder="All Brands"
               options={BRANDS.map((b) => ({ value: b.name, label: b.name }))}
+            />
+            <Select
+              value={supplier}
+              onChange={(e) => { setSupplier(e.target.value); resetPage(); }}
+              placeholder="All Suppliers"
+              options={supplierOptions.map((s) => ({ value: s, label: s }))}
             />
             <Select
               value={status}
