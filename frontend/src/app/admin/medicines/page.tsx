@@ -110,6 +110,7 @@ export default function MedicinesPage() {
     { key: "genericName", header: "Generic", hideOnMobile: true, render: (m) => <span className="text-navy-600">{m.genericName}</span> },
     { key: "category", header: "Category", hideOnMobile: true, render: (m) => <Badge tone="navy">{m.category}</Badge> },
     { key: "brand", header: "Brand", hideOnMobile: true },
+    { key: "supplier", header: "Supplier", hideOnMobile: true, render: (m) => <span className="text-navy-600">{m.supplier || "—"}</span> },
     { key: "strength", header: "Strength", align: "center", render: (m) => <span className="text-navy-600">{m.strength}</span> },
     {
       key: "stock",
