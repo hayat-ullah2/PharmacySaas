@@ -24,7 +24,7 @@ import type { Expense } from "@/lib/types";
 
 const PER_PAGE = 8;
 
-const EXPENSE_CATEGORIES = Array.from(new Set(EXPENSES.map((e) => e.category)));
+const DEFAULT_EXPENSE_CATEGORIES = ["Rent", "Utilities", "Salaries", "Supplies", "Maintenance", "Marketing", "Transport", "Taxes", "Other"];
 
 export default function ExpensesPage() {
   const { toast } = useToast();
@@ -66,6 +66,11 @@ export default function ExpensesPage() {
 
   const paged = paginate(filtered, page, PER_PAGE);
 
+  // Categories actually used (for the filter) + suggestions for the add form
+  // (defaults merged with existing). The Category field accepts any typed value.
+  const existingCategories = Array.from(new Set(EXPENSES.map((e) => e.category).filter(Boolean)));
+  const categorySuggestions = Array.from(new Set([...DEFAULT_EXPENSE_CATEGORIES, ...existingCategories]));
+
   const columns: Column<Expense>[] = [
     { key: "category", header: "Category", render: (e) => <Badge tone="navy">{e.category}</Badge> },
     { key: "description", header: "Description", render: (e) => <span className="text-navy-700">{e.description}</span> },
@@ -92,6 +97,10 @@ export default function ExpensesPage() {
 
   const submit = async () => {
     const amount = Number(form.amount);
+    if (!form.category.trim()) {
+      toast({ type: "warning", title: "Category required", description: "Enter a category (e.g. Rent, Utilities)." });
+      return;
+    }
     if (!form.description.trim()) {
       toast({ type: "warning", title: "Description required", description: "Describe what this expense was for." });
       return;
@@ -104,7 +113,7 @@ export default function ExpensesPage() {
     try {
       await saveRecord("expenses", {
         id: crypto.randomUUID(),
-        category: form.category,
+        category: form.category.trim(),
         description: form.description.trim(),
         amount,
         date: new Date().toISOString().slice(0, 10),
@@ -159,7 +168,7 @@ export default function ExpensesPage() {
               value={category}
               onChange={(e) => { setCategory(e.target.value); resetPage(); }}
               placeholder="All Categories"
-              options={EXPENSE_CATEGORIES.map((c) => ({ value: c, label: c }))}
+              options={existingCategories.map((c) => ({ value: c, label: c }))}
             />
           </div>
         </div>
@@ -191,17 +200,18 @@ export default function ExpensesPage() {
         footer={
           <>
             <Button variant="outline" onClick={() => setAddOpen(false)} disabled={saving}>Cancel</Button>
-            <Button onClick={submit} loading={saving} disabled={!form.description.trim() || !form.amount}>Save Expense</Button>
+            <Button onClick={submit} loading={saving} disabled={!form.category.trim() || !form.description.trim() || !form.amount}>Save Expense</Button>
           </>
         }
       >
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
-            <Select
+            <Input
               label="Category"
+              list="expense-category-options"
               value={form.category}
               onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
-              options={EXPENSE_CATEGORIES.map((c) => ({ value: c, label: c }))}
+              placeholder="e.g. Rent, Utilities…"
             />
             <Select
               label="Method"
@@ -215,6 +225,9 @@ export default function ExpensesPage() {
               ]}
             />
           </div>
+          <datalist id="expense-category-options">
+            {categorySuggestions.map((c) => <option key={c} value={c} />)}
+          </datalist>
           <Input
             label="Amount (Rs)"
             type="number"
